@@ -45,7 +45,7 @@ The compact view is only an icon with an optional health dot; it does not show t
 
 The launcher is a 44–48px draggable utility button with a generic usage/activity inline SVG, a subtle border and shadow, and a status indicator. A small pointer movement does not open the panel after a drag. The expanded panel uses the local `wt-` design tokens, a compact account summary, quota-window sections, analytics, title-bar icon actions, and collapsed diagnostics. It opens in the remembered layout (compact, approximately 400px wide, on first use), with an expand/restore icon in the top-right header. Wide mode is centered, up to 1120px wide with 12px viewport margins, and keeps scrolling inside the panel. On sufficiently wide screens, quota cards reflow into columns, Tokens/Turns/Threads use a three-column metric grid, model usage and client distribution sit side-by-side, and daily charts and tables have more space. Narrow viewports retain a single-column flow. Both layouts use the same data, range selection, theme, and section state.
 
-The visual direction is a local adaptation of public [OpenAI Apps SDK UI](DESIGN.md#official-references) patterns. This is an unofficial userscript, not an OpenAI, ChatGPT, or Codex product. It does not use the OpenAI Logo, Blossom, wordmark, or other OpenAI marks; launcher icons are generic usage/activity symbols. See [`DESIGN.md`](DESIGN.md) for the complete site-level specification.
+The visual direction is a local adaptation of public [OpenAI Apps SDK UI](https://github.com/openai/apps-sdk-ui) patterns. This is an unofficial userscript, not an OpenAI, ChatGPT, or Codex product. It does not use the OpenAI Logo, Blossom, wordmark, or other OpenAI marks; launcher icons are generic usage/activity symbols.
 
 The launcher and compact panel share one size-independent viewport anchor. Dragging either updates that anchor; wide mode is centered and not draggable, and entering/leaving it never rewrites the compact anchor. Closing the panel, navigating or reloading the page retains the last explicitly chosen layout. The launcher remains compact and draggable even if wide mode is remembered. The layout preference and collapsed state are independent. Window-size changes may temporarily clamp the visible surface without overwriting the saved position.
 
@@ -145,35 +145,3 @@ The script only sends requests to `chatgpt.com`. It does not upload account or u
 - When a current quota period is represented as daily rows, the reset day can include data from outside the exact quota boundary.
 - Percentages are shown only when supplied or safely derived from the other percentage; unknown percentages use an empty track and an explicit notice rather than a fabricated grey fill. The script does not invent an official total quota, message count, or token total.
 - A real signed-in browser session is required for live account data. This repository validation cannot guarantee access to a user's private ChatGPT session.
-
-## Automated regression tests
-
-Run the dependency-free fixture suite with Node.js:
-
-```sh
-node --test scripts/chatgpt-com/account-usage-dashboard.test.cjs
-```
-
-The suite evaluates the actual userscript with startup disabled, using synthetic daily data, mocked requests, and a fixed clock. It covers UTC boundaries, preset/custom aggregation, multi-day model shares, cache reuse and forced replacement, independent source failures, obsolete range responses, compact/wide anchor restoration, remembered layout and launcher interaction, verified price arithmetic, selected-range daily estimates, missing/stale inputs, incomplete model distributions (including all-invalid days, split date buckets and successful cache replacement after refresh), reconciled absolute-model precedence, unknown prices, token-weighted coverage, daily audit details and client residual/mismatch handling. It does not replace the authenticated browser checks below.
-
-## Manual test checklist
-
-On a disposable browser profile or a signed-in ChatGPT session, verify:
-
-1. The metadata installs and matches only `https://chatgpt.com/*`.
-2. The compact launcher expands, collapses, drags with mouse and touch, remains in the viewport, and does not intercept normal chat input.
-3. Refreshing or navigating within the SPA does not create duplicate hosts, observers, timers, or event handlers.
-4. Light and dark themes, narrow viewports, keyboard focus, reduced motion, and screen-reader labels remain usable.
-5. Signed-out, 401/403, 404, 429, timeout, empty-analytics, and partial-schema states remain understandable.
-6. A usage response with missing, `null`, unknown, snake_case, camelCase, single-window, array, object, and additional-window shapes renders without an uncaught exception.
-7. Switch among current cycle, month, 7 days, 30 days, and a custom range with different usage. The date caption, metrics, model pie/legend, client distribution, and trend match the same UTC interval; the range analysis, daily table, daily model rows and API-equivalent estimates follow that interval; real quota windows remain independent. The trend tooltip matches the returned value and the Analytics link works. Repeat with an older custom range, a canceled date draft, a rapid range switch while loading, a failed request, and a manual refresh.
-8. The title bar contains refresh, official Analytics, expand/restore, and collapse. Check the initial compact panel, wide layout, collapse/reopen and reload of either remembered layout, launcher drag/click after closing wide mode, return to the original anchor, and narrow-viewport reflow in light/dark themes. Switching layout does not request data or change the selected date range, draft values, section state, or chart metric; no footer settings/link block is rendered.
-9. Each first-level section expands and collapses independently, and section preferences persist across reloads. Verify known-price days, missing token classes, unknown models, malformed/missing model shares and identities, absolute-model reconciliation versus fallback, per-date audit rates/weights, token coverage, client residuals and discrepancies, partial and stale API-equivalent subtotals; never reinterpret them as Credits or true account cost.
-10. Mock 403, 404, 429, 5xx, timeout, empty-Analytics, and schema-change responses remain understandable without uncaught errors.
-11. Quota progress colors are continuous at 20%, 50%, 80%, and 95%; the percentage remains visible and the progressbar has accessible values.
-12. Multiple model/speed rows merge correctly, zero values are hidden, the model pie chart and legend remain accessible, and daily model rows are grouped by date and sorted descending.
-13. The console and copied diagnostics contain no token, cookie, account ID, thread ID, raw response, USD amount, or full email.
-
-## Maintenance notes
-
-If ChatGPT changes the internal endpoints or response shape, update the normalization and diagnostics code in the userscript first. Preserve the read-only boundary, in-memory authentication rule, partial-success behavior, and safe UI storage. Confirm the current endpoint behavior in an authenticated browser before changing field mappings; never add broad permissions or guess an undocumented Usage URL.

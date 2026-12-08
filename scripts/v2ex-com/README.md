@@ -105,22 +105,6 @@ The following versioned settings are stored through the userscript manager only:
 
 The panel reuses the existing `wt-v2ex-settings` GM storage and version-3 keys without resetting preferences. Feature menu commands and the unused `GM_registerMenuCommand` grant have been removed. The panel's open/closed state is not persisted. The metadata grants are `GM_addStyle`, the manager value APIs, and `unsafeWindow`. The last permission is used narrowly for the native thanks bridge/token/balance and to invoke `ignoreReply` with the current reply’s own live token. Ignore tokens are neither copied into rendered clones nor persisted. The token is used only for the current V2EX origin and is never persisted or logged. The script has no `@require`, telemetry, remote configuration, or cross-origin request permission. Updating to version 1.5.0 may require accepting this added page-context permission in the userscript manager.
 
-## Maintainer validation
-
-Run `node scripts/v2ex-com/validate-native-compatibility.mjs` for policy, migration, semantic mode detection, cancellation, first-reply initialization and content-scoped image preview checks. The browser fixture uses synthetic official mode settings; it checks all seven mode labels, unknown mode, disabling legacy during a pending page load, native control delegation and Markdown/image coexistence. This is not evidence of the real signed-in V2EX form structure.
-
-The dependency-free checks cover syntax, active-page replacement, required cross-page ancestors, duplicate rendering, rapid page 1 → page 2 → page 1 switching, delayed callback rejection, original-view restoration, and thanks state handling:
-
-```bash
-node --check scripts/v2ex-com/conversation-enhancer.user.js
-node scripts/v2ex-com/validate-threaded-projection.mjs
-node scripts/v2ex-com/validate-reply-thanks.mjs
-```
-
-The thanks regression checks use simulated requests and page state. The browser fixture compares native and threaded computed control styles, image attributes, dimensions, spacing, and fixed table layout, and checks nested control wrappers and unchanged content metadata. It also covers Flex and legacy headers, membership badges, pagination, rendered thanks controls, confirmation cancellation, response handling, state synchronization, cross-page fallback, unified settings, immediate feature toggles, and native append/list-replacement updates. Serve the repository root over HTTP, open `scripts/v2ex-com/validate-browser-regressions.html`, and run the checks shown on the page. These fixtures do not send real thanks or spend coins.
-
-Fixture results are separate from authenticated V2EX verification. Real signed-in thanks, userscript page-context access, and Tampermonkey/Violentmonkey behavior on Chromium and Firefox still require target-environment validation. Check one intentional thanks, cancellation, already-thanked/own-reply states, view switching, and the cross-page source link; do not treat mocked responses as proof of live-site compatibility.
-
 ## Known limitations and troubleshooting
 
 - A reply containing only an ambiguous `@username` cannot guarantee a hierarchy; the UI marks that relationship inferred or unresolved rather than presenting it as fact.
