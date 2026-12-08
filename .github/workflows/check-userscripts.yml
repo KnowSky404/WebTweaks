@@ -22,7 +22,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           args=()
-          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+          if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
+            git cat-file -e "$BASE^{commit}"
             args+=("$BASE")
           fi
           node scripts/check-userscripts.mjs "${args[@]}"

@@ -9,6 +9,7 @@ const check = (condition, file, message) => {
   if (!condition) errors.push(`${file}: ${message}`);
 };
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const behaviorFields = ['match', 'include', 'exclude', 'exclude-match', 'grant', 'connect', 'run-at', 'require', 'noframes', 'sandbox', 'inject-into'];
 const canonical = 'https://raw.githubusercontent.com/KnowSky404/WebTweaks/main/';
 
 function metadata(source) {
@@ -19,8 +20,13 @@ function metadata(source) {
     if (!values.has(key)) values.set(key, []);
     values.get(key).push(value.trim());
   }
+  const behavior = behaviorFields.map((field) => [field, values.get(field) ?? []]);
+  if (/^\/\/ @noframes[ \t]*$/m.test(block[1])) {
+    behavior.push(['noframes', true]);
+  }
   return {
     values,
+    behavior: JSON.stringify(behavior),
     source: source.slice(block[0].length).split(/\r?\n/)
       .map((line) => line.trim()).filter((line) => line && !line.startsWith('//')).join('\n'),
   };
@@ -63,12 +69,15 @@ for (const file of paths) {
     check(get(field)[0] === canonical + file, file, `@${field} must identify this file`);
   }
   check(index.includes(canonical + file), file, 'missing installation link in README.md');
-  const siteHost = site?.replace(/-([^-]+)$/, '.$1');
-  const matches = get('match');
+  const matches = [...get('match'), ...get('include')];
+  const belongsToSite = (host) => {
+    const labels = host.replace(/^\*\./, '').split('.');
+    return labels.some((_, offset) => labels.slice(offset).join('-') === site);
+  };
   check(matches.length > 0, file, 'declare a page match');
   for (const match of matches) {
-    const host = match.match(/^https?:\/\/([^/]+)\//)?.[1];
-    check(host && (site === 'cross-site' || host === siteHost || host.endsWith(`.${siteHost}`)),
+    const host = match.match(/^https?:\/\/(\*|(?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*)\//i)?.[1];
+    check(host && (site === 'cross-site' || belongsToSite(host.toLowerCase())),
       file, `@match must stay on the target site: ${match}`);
   }
   const grants = get('grant');
@@ -78,7 +87,8 @@ for (const file of paths) {
   if (basePaths.has(file)) {
     const previous = metadata(git('show', `${base}:${file}`));
     const oldVersion = previous?.values.get('version')?.[0];
-    if (previous && previous.source !== script.source && versionPattern.test(oldVersion) && versionPattern.test(version)) {
+    if (previous && (previous.source !== script.source || previous.behavior !== script.behavior) &&
+        versionPattern.test(oldVersion) && versionPattern.test(version)) {
       check(newerVersion(version, oldVersion), file, `raise @version above ${oldVersion} when changing script code`);
     }
   }
