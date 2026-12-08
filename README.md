@@ -25,15 +25,9 @@ scripts/<site-slug>/<feature-slug>.user.js
 
 Genuine cross-site tools live under `scripts/cross-site/` and must default to inactive or explicitly scoped behavior. Their broad matching, privacy boundaries, and limitations are documented beside each script.
 
-See [`scripts/README.md`](scripts/README.md) for the short placement guide and [`docs/SCRIPT_GUIDE.md`](docs/SCRIPT_GUIDE.md) for the canonical authoring rules.
-
 ## Development
 
-Before changing the repository, read [`AGENTS.md`](AGENTS.md), inspect the relevant site and script files, and keep the change focused. New scripts should be human-readable, independently installable, least-privilege, and manually tested on their target website. Update this index when adding a script.
-
-Every change, including documentation and bug fixes, must be developed in a dedicated Git worktree and task branch, pushed, and submitted as a PR against `main`. Obtain independent review of the current head, address its findings, and pass required checks before using **Rebase and merge**. After confirming the merge, delete the remote and local task branches and remove the task worktree.
-
-The full workflow and contribution requirements are described in [`CONTRIBUTING.md`](CONTRIBUTING.md). Do not add secrets, tracking, or unrelated toolchain infrastructure.
+See [Contributing](CONTRIBUTING.md) for verification and independent review.
 
 ## License
 

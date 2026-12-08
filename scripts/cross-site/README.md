@@ -58,7 +58,7 @@ In the temporary sideloaded Chromium/Tampermonkey test profile, a full browser r
 
 | Environment | Verification |
 | --- | --- |
-| Chromium 149 + Tampermonkey 5.5.1 | Actual extension installation, menu, GM storage, reloads, page API observations, and retained storage across restart exercised. Protected restart auto-execution has the limitation above. Detailed results are recorded in [DESIGN.md](DESIGN.md). |
+| Chromium 149 + Tampermonkey 5.5.1 | Actual extension installation, menu, GM storage, reloads, page API observations, and retained storage across restart exercised. Protected restart auto-execution has the limitation above. |
 | Chromium 149 / Firefox 151 page runtimes | Actual page API and UI tests using test doubles for GM storage/menu; these prove core browser behavior, not userscript-manager timing. |
 | Firefox + Tampermonkey | Targeted by the metadata and fail-closed realm check; actual manager installation/injection not exercised. |
 | Violentmonkey | Targeted via explicit page injection and legacy synchronous GM APIs; actual manager installation/injection not exercised. CSP may block page injection entirely. |
@@ -74,23 +74,6 @@ The script does not create geolocation on insecure/unsupported pages. It respect
 Only `GM_getValue`, `GM_setValue`, `GM_registerMenuCommand`, and `unsafeWindow` are requested. GM storage stays local to the manager and survives browser restarts. No settings, coordinates, or browsing data are uploaded or automatically exported. The page can observe the selected values and recognize interception. Synthetic page events cannot save settings; persistence actions require trusted UI events. A hostile page can tamper with its own realm or imitate UI, so this is not an adversarial security boundary.
 
 HTTP `Accept-Language`, browser UI/OS language, public IP/egress country, HTTP/TLS/network fingerprints, User-Agent, Client Hints, WebRTC, postal/account information, and server-side geolocation are unchanged. This tool does not proxy traffic, bypass browser security, or promise a fully consistent fingerprint.
-
-## Verification
-
-Open **Page diagnostics** to compare the saved effective profile, the rule at this document's startup, individual installation results, and actual page-context API reads. A saved profile is never treated as proof that interception worked. Geolocation initially says **Not tested**; click **Test simulated location** explicitly. **Refresh observations** reads current APIs without changing storage. A reload reminder separates saved settings from the running page.
-
-From the repository root:
-
-```sh
-node --check scripts/cross-site/browser-environment.user.js
-node --test scripts/cross-site/validate-browser-environment.mjs
-```
-
-The native Node tests instrument an isolated VM copy of the distributed source; the production userscript exposes no test API. They cover strict validation, presets, exact-origin precedence, corrupt settings, language normalization, explicit Intl arguments, winter/summer and DST transition offsets, timestamp invariants, independent toggles, rollback, unsupported worlds/APIs, asynchronous geolocation, watcher cancellation, and repeated initialization.
-
-The [verification fixture](verify-browser-environment.html) reads the **website's own** APIs, including the earliest inline page script, explicit locale/timezone arguments, Date invariants, one-time geolocation, watcher cancellation, and same-origin navigation. It does not install or inject the userscript. Serve it over HTTP(S), install the userscript in the browser, enable that fixture origin, and reload. For example, `python3 -m http.server 8662 --bind ::` from this repository serves it. On this VPS the remote URL is `http://oc-de-fra-1.knowsky.uk:8662/scripts/cross-site/verify-browser-environment.html`; that public HTTP origin is not a secure context, so use HTTPS or run the fixture locally on the browser's machine for geolocation tests. Close the server when finished.
-
-Actual browser checks used temporary Playwright tooling outside this repository because the Browser plugin was unavailable. No package manifest, test framework, or browser dependency was added to WebTweaks. Unit tests and syntax checks alone do not prove manager compatibility.
 
 ## References
 
