@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-test('requires scoped metadata and a version bump for behavior changes', (t) => {
+test('requires scoped metadata and a version bump for distributed source changes', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'userscript-contract-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const run = (...args) => execFileSync('git', args, { cwd: root });
@@ -27,7 +27,10 @@ test('requires scoped metadata and a version bump for behavior changes', (t) => 
 // @downloadURL ${url}
 // @updateURL ${url}
 // ==/UserScript==
-void 0;
+void \`hello
+ world
+// visible text
+\`;
 `;
   mkdirSync(join(root, 'scripts/example-co-uk'), { recursive: true });
   write(source);
@@ -47,6 +50,18 @@ void 0;
   write(source.replace('@grant none', '@grant GM_getValue').replace('1.2.3', '1.2.4'));
   assert.equal(lint().status, 0);
 
-  write(source.replace('void 0;', '// Clarify intent.\nvoid 0;'));
+  write(source.replace('@description Fixture', '@description Docs update'));
   assert.equal(lint().status, 0);
+
+  for (const change of [
+    source.replace(' world', '  world'),
+    source.replace(' world', '\n world'),
+    source.replace('// visible text', '// changed text'),
+    source.replace('void ', '// Clarify intent.\nvoid '),
+  ]) {
+    write(change);
+    assert.match(lint().stderr, /raise @version/);
+    write(change.replace('1.2.3', '1.2.4'));
+    assert.equal(lint().status, 0);
+  }
 });

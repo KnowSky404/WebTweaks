@@ -27,8 +27,7 @@ function metadata(source) {
   return {
     values,
     behavior: JSON.stringify(behavior),
-    source: source.slice(block[0].length).split(/\r?\n/)
-      .map((line) => line.trim()).filter((line) => line && !line.startsWith('//')).join('\n'),
+    source: source.slice(block[0].length).replaceAll('\r\n', '\n'),
   };
 }
 
@@ -89,7 +88,7 @@ for (const file of paths) {
     const oldVersion = previous?.values.get('version')?.[0];
     if (previous && (previous.source !== script.source || previous.behavior !== script.behavior) &&
         versionPattern.test(oldVersion) && versionPattern.test(version)) {
-      check(newerVersion(version, oldVersion), file, `raise @version above ${oldVersion} when changing script code`);
+      check(newerVersion(version, oldVersion), file, `raise @version above ${oldVersion} when changing the script body or behavior metadata`);
     }
   }
 }
