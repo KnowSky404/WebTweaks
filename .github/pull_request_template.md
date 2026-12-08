@@ -33,4 +33,4 @@ Add screenshots when the change affects visible UI, or write `N/A`.
 
 ## Review and merge
 
-Wait for Codex review of the current head, address actionable findings and change requests, and pass required checks before using **Rebase and merge** pinned to the reviewed head SHA. Every new push requires a fresh review. After confirming the PR is merged, delete the remote and local task branches and remove the clean task worktree. See [`CONTRIBUTING.md`](https://github.com/KnowSky404/WebTweaks/blob/main/CONTRIBUTING.md#required-worktree-and-pr-workflow) for the full workflow.
+Record independent review of the current head (source, HEAD, scope, outcome, and disposition), address actionable findings and change requests, and pass required checks before using **Rebase and merge** pinned to the reviewed head SHA. Every new push requires a fresh review. After confirming the PR is merged, delete the remote and local task branches and remove the clean task worktree. See [`CONTRIBUTING.md`](https://github.com/KnowSky404/WebTweaks/blob/main/CONTRIBUTING.md#required-worktree-and-pr-workflow) for the full workflow.
