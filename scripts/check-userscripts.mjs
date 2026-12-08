@@ -16,7 +16,7 @@ function metadata(source) {
   const block = source.match(/^\/\/ ==UserScript==\r?\n([\s\S]*?)^\/\/ ==\/UserScript==\r?$/m);
   if (!block || block.index !== 0) return;
   const values = new Map();
-  for (const [, key, value] of block[1].matchAll(/^\/\/ @(\S+)\s+([^\r\n]+)$/gm)) {
+  for (const [, key, value] of block[1].matchAll(/^\/\/ @(\S+)[ \t]+([^\r\n]+)$/gm)) {
     if (!values.has(key)) values.set(key, []);
     values.get(key).push(value.trim());
   }
