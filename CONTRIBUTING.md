@@ -28,13 +28,13 @@ Open a ready-for-review PR targeting `main`, using [the PR template](.github/pul
 
 ### Wait for review and address findings
 
-Wait for the Codex bot to finish reviewing the current PR head. Check the PR conversation, submitted reviews, inline threads, and required status checks. If automatic review does not start, explicitly request a Codex review. An empty comment list, pending review, skipped review, quota error, or service failure is not a successful review. If the bot cannot review, keep the PR open and report the blocker.
+Obtain an independent review of the current PR head. An independent maintainer, another review provider, or an independent local reviewer with equivalent coverage qualifies. Check the PR conversation, submitted reviews, inline threads, and required status checks. Record the review source, reviewed HEAD, scope, outcome, and disposition of findings. An empty comment list, pending review, skipped review, quota error, or service failure is not a successful review. If the bot cannot review, keep the PR open and report the blocker.
 
-Fix actionable findings in the same task worktree, rerun relevant validation, commit, and push. Explain disagreements in the PR and resolve actionable discussions before merging. Every new push, including a branch rebase or conflict resolution, requires a fresh Codex review of the new head. Existing change requests and required checks must also be satisfied.
+Fix actionable findings in the same task worktree, rerun relevant validation, commit, and push. Explain disagreements in the PR and resolve actionable discussions before merging. Every new push, including a branch rebase or conflict resolution, requires a fresh independent review of the new head. Existing change requests and required checks must also be satisfied.
 
 ### Rebase merge and clean up
 
-Once Codex review is complete without outstanding issues on the current head, all required checks pass, and GitHub confirms mergeability against the current base, use **Rebase and merge**. Pin the merge to the reviewed head SHA so a later push cannot be merged without review. Do not use squash, merge commits, protection bypasses, or early auto-merge. For example, with GitHub CLI:
+Once independent review is complete without outstanding issues on the current head, all required checks pass, and GitHub confirms mergeability against the current base, use **Rebase and merge**. Pin the merge to the reviewed head SHA so a later push cannot be merged without review. Do not use squash, merge commits, protection bypasses, or early auto-merge. For example, with GitHub CLI:
 
 ```sh
 gh pr merge <pr-number> --rebase --match-head-commit <reviewed-head-sha>
