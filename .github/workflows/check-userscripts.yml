@@ -29,7 +29,7 @@ jobs:
           node scripts/check-userscripts.mjs "${args[@]}"
       - name: Run offline behavior probes
         run: |
-          node --test scripts/chatgpt-com/account-usage-dashboard.test.cjs scripts/cross-site/validate-browser-environment.mjs
+          node --test scripts/check-userscripts.test.mjs scripts/chatgpt-com/account-usage-dashboard.test.cjs scripts/cross-site/validate-browser-environment.mjs
           node scripts/github-com/validate-page-tools.mjs
           node scripts/v2ex-com/validate-native-compatibility.mjs
           node scripts/v2ex-com/validate-reply-thanks.mjs
