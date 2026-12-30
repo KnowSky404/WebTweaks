@@ -2,7 +2,7 @@
 
 `account-usage-dashboard.user.js` adds a small floating usage icon to `chatgpt.com`. Click it to open the full, draggable account-usage panel. It is a standalone Tampermonkey/Violentmonkey userscript and does not require a build step, package manager, or remote dependency.
 
-Version 1.8.0 remembers the last compact/wide panel layout and synchronizes Range Analysis with the selected UTC usage range, including daily detail, model usage and auditable Standard API-equivalent USD estimates that prefer reconciled model-level token data, otherwise use explicitly hypothetical share allocation. Actual quota windows remain independent, and authoritative cost data is still unavailable.
+Version 1.9.0 adds GPT-6.3 Astra and optional automatic price updates. The dashboard remembers the last compact/wide panel layout and synchronizes Range Analysis with the selected UTC usage range, including daily detail, model usage and auditable Standard API-equivalent USD estimates that prefer reconciled model-level token data, otherwise use explicitly hypothetical share allocation. Actual quota windows remain independent, and authoritative cost data is still unavailable.
 
 ## Installation
 
@@ -10,7 +10,7 @@ Install Tampermonkey or Violentmonkey, then open the [raw userscript](https://ra
 
 ## Data sources and fallback behavior
 
-The script only makes same-origin, read-only requests to the current ChatGPT page:
+For account data the script only makes same-origin, read-only requests to the current ChatGPT page:
 
 - `/api/auth/session` supplies the display name, masked email, and narrowly selected in-memory authentication fallback fields.
 - `/backend-api/wham/usage` supplies the plan, rate-limit windows, credits, and usage state.
@@ -63,10 +63,15 @@ When the absolute model detail is absent, incomplete or does not reconcile, fall
 
 Sum the daily model contributions across the committed range, rather than applying the period's unweighted aggregate pie chart to total tokens. Do not interpret the model percentages as actual token shares. Model/speed rows remain separate in the distribution; the cost scenario uses the same Standard model rate for all speed values.
 
-The following **USD per million text tokens** rates are a local Standard short-context reference snapshot checked **2026-11-23**, from [OpenAI API Pricing](https://developers.openai.com/api/docs/pricing) and the [official model catalog](https://developers.openai.com/api/docs/models). Individual legacy rates were verified against the model pages for [GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol), [Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra), [Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna), [GPT-5.5](https://developers.openai.com/api/docs/models/gpt-5.5), [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4), and [GPT-6 Sol](https://developers.openai.com/api/docs/models/gpt-6-sol). The pricing page notes GPT-5.6 Sol promotional pricing through 2026-11-30; this dated snapshot must be rechecked when prices change.
+The following **USD per million text tokens** rates are a local Standard short-context reference snapshot checked **2026-12-30**, from [OpenAI API Pricing](https://developers.openai.com/api/docs/pricing) and the [official model catalog](https://developers.openai.com/api/docs/models).
+
+Price sync is enabled by default on installation and upgrade unless previously disabled. Under API 等价估算 · USD, select **关闭自动同步单价** to opt out. Approve the new manager permissions on upgrade. GM_xmlhttpRequest performs an anonymous GET to [OpenAI pricing Markdown](https://developers.openai.com/api/docs/pricing.md) without account headers or usage data. GM_getValue and GM_setValue keep the switch and public Standard table in userscript storage. Only exact supported GPT IDs with all three short-context USD rates are imported. Online rates override built-ins. A dashboard refresh checks for updates after 24 hours, retries failures after one hour and falls back to built-ins after seven days without success. Turning off sync immediately restores built-in prices. New internal aliases and changes to the table format may still require a script update.
+
+Run `node scripts/chatgpt-com/pricing.test.cjs` for offline regression checks.
 
 | API model ID | Uncached input | Cached input | Output |
 | --- | ---: | ---: | ---: |
+| `gpt-6.3-astra` | $8 | $0.40 | $40 |
 | `gpt-6.2-astra` | $8 | $0.40 | $40 |
 | `gpt-6.2-sol` | $2 | $0.10 | $10 |
 | `gpt-6-astra` | $10 | $1 | $50 |
@@ -74,7 +79,7 @@ The following **USD per million text tokens** rates are a local Standard short-c
 | `gpt-6.1-terra` | $1 | $0.05 | $5 |
 | `gpt-6-sol` | $2 | $0.20 | $10 |
 | `gpt-6-luna` | $0.10 | $0.01 | $0.50 |
-| `gpt-5.6-sol` | $4 | $0.40 | $20 |
+| `gpt-5.6-sol` | $5 | $0.50 | $30 |
 | `gpt-5.6-terra` | $2 | $0.20 | $12 |
 | `gpt-5.6-luna` | $0.20 | $0.02 | $1.20 |
 | `gpt-5.5` | $5 | $0.50 | $30 |
@@ -133,7 +138,7 @@ Daily analytics rows, derived client/metric aggregates, and internal capability 
 
 ## Privacy and security
 
-The script only sends requests to `chatgpt.com`. It does not upload account or usage data, add telemetry, call third-party services, or perform account mutations. It does not persist tokens, cookies, account IDs, thread IDs, session objects, email addresses, usernames, raw payloads, or usage snapshots. Only non-sensitive UI preferences are saved: panel position, collapsed state, compact/wide preference, section states, selected range, email visibility, chart metric, and custom start/end dates. Refresh is always fixed at five minutes and has no saved setting. Authentication values and Thread Usage input are never placed in the console, clipboard, or error text.
+Account requests stay on `chatgpt.com`. The only cross-origin request fetches public prices anonymously from `developers.openai.com` when sync is enabled. It does not upload account or usage data, add telemetry, call third-party services, or perform account mutations. It does not persist tokens, cookies, account IDs, thread IDs, session objects, email addresses, usernames, raw payloads, or usage snapshots. Besides the public pricing table and sync switch, the script saves non-sensitive UI preferences including panel position, collapsed state, compact/wide preference, section states, selected range, email visibility, chart metric, and custom start/end dates. Account refresh is always fixed at five minutes and has no saved setting. Authentication values and Thread Usage input are never placed in the console, clipboard, or error text.
 
 ## Known limitations
 
