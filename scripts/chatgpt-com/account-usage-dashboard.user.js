@@ -2,12 +2,15 @@
 // @name         ChatGPT Account Usage Dashboard
 // @name:zh-CN   ChatGPT 账户用量浮窗
 // @namespace    https://github.com/KnowSky404/WebTweaks
-// @version      1.8.0
+// @version      1.9.0
 // @description  Display the current ChatGPT account plan, Codex limits, and reliable usage analytics in a private floating dashboard.
 // @description:zh-CN 在 ChatGPT 页面显示当前账号套餐、Codex 额度与可靠的使用统计。
 // @author       KnowSky404
 // @match        https://chatgpt.com/*
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @connect      developers.openai.com
 // @run-at       document-idle
 // @homepageURL  https://github.com/KnowSky404/WebTweaks
 // @supportURL   https://github.com/KnowSky404/WebTweaks/issues
@@ -18,7 +21,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.8.0';
+  const VERSION = '1.9.0';
   const HOST_ID = 'wt-chatgpt-account-usage-host';
   const SESSION_ENDPOINT = '/api/auth/session';
   const USAGE_ENDPOINT = '/backend-api/wham/usage';
@@ -52,8 +55,9 @@
   // Reference snapshot, not historical billing rates. Standard short-context text
   // token rates in USD per 1M tokens; verify against official model pages before updating.
   // https://developers.openai.com/api/docs/pricing
-  const MODEL_PRICING_VERIFIED_AT = '2026-11-23';
+  const MODEL_PRICING_VERIFIED_AT = '2026-12-30';
   const MODEL_PRICING = Object.freeze({
+    'gpt-6.3-astra': Object.freeze({ inputPerMillion: 8, cachedInputPerMillion: 0.4, outputPerMillion: 40 }),
     'gpt-6.2-astra': Object.freeze({ inputPerMillion: 8, cachedInputPerMillion: 0.4, outputPerMillion: 40 }),
     'gpt-6.2-sol': Object.freeze({ inputPerMillion: 2, cachedInputPerMillion: 0.1, outputPerMillion: 10 }),
     'gpt-6-astra': Object.freeze({ inputPerMillion: 10, cachedInputPerMillion: 1, outputPerMillion: 50 }),
@@ -61,8 +65,7 @@
     'gpt-6.1-terra': Object.freeze({ inputPerMillion: 1, cachedInputPerMillion: 0.05, outputPerMillion: 5 }),
     'gpt-6-sol': Object.freeze({ inputPerMillion: 2, cachedInputPerMillion: 0.2, outputPerMillion: 10 }),
     'gpt-6-luna': Object.freeze({ inputPerMillion: 0.1, cachedInputPerMillion: 0.01, outputPerMillion: 0.5 }),
-    // The official pricing page notes GPT-5.6 Sol promotional pricing through 2026-11-30.
-    'gpt-5.6-sol': Object.freeze({ inputPerMillion: 4, cachedInputPerMillion: 0.4, outputPerMillion: 20 }),
+    'gpt-5.6-sol': Object.freeze({ inputPerMillion: 5, cachedInputPerMillion: 0.5, outputPerMillion: 30 }),
     'gpt-5.6-terra': Object.freeze({ inputPerMillion: 2, cachedInputPerMillion: 0.2, outputPerMillion: 12 }),
     'gpt-5.6-luna': Object.freeze({ inputPerMillion: 0.2, cachedInputPerMillion: 0.02, outputPerMillion: 1.2 }),
     'gpt-5.5': Object.freeze({ inputPerMillion: 5, cachedInputPerMillion: 0.5, outputPerMillion: 30 }),
@@ -659,9 +662,119 @@
     return { units, rows: aggregateModelShares(dailyRows), dailyRows, supported: true };
   }
 
+  const PRICE_URL = 'https://developers.openai.com/api/docs/pricing.md';
+  const PRICE_KEY = 'standard-prices-v1';
+  const DAY_MS_PRICES = 86400000;
+  const online = { enabled: typeof GM_xmlhttpRequest === 'function', rates: null, at: 0, retry: 0, request: null, failed: false };
+
+  function parseStandardTable(markdown) {
+    if (typeof markdown !== 'string' || markdown.length > 1000000) return null;
+    const lines = markdown.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const start = lines.indexOf('### Standard pricing data');
+    if (start < 0 || !lines.slice(Math.max(0, start - 8), start).includes('Prices per 1M tokens.')) return null;
+    const rows = [];
+    for (const line of lines.slice(start + 1)) {
+      if (!line.startsWith('|') || !line.endsWith('|')) break;
+      const cells = line.slice(1, -1).split('|').map(cell => cell.trim());
+      if (rows.length && cells[0] === 'Model') break;
+      rows.push(cells);
+    }
+    const [header, divider, ...body] = rows;
+    const keys = ['Model', 'Short context input', 'Short context cached input', 'Short context output'];
+    if (!divider || !divider.every(cell => /^:?-{3,}:?$/.test(cell)) ||
+        keys.some(key => header.filter(label => label === key).length !== 1)) return null;
+    const rates = Object.create(null);
+    for (const row of body) {
+      if (row.length !== header.length) return null;
+      const [name, ...prices] = keys.map(key => row[header.indexOf(key)]);
+      const id = name.replace(/ \(<272K context length\)$/, '');
+      if (!/^gpt-\d+(?:\.\d+)?(?:-[a-z0-9]+)*$/.test(id)) continue;
+      if (prices.includes('-')) continue;
+      if (rates[id] || !prices.every(value => /^\$\d+(?:\.\d+)?$/.test(value))) return null;
+      const [inputPerMillion, cachedInputPerMillion, outputPerMillion] = prices.map(value => Number(value.slice(1)));
+      if (![inputPerMillion, cachedInputPerMillion, outputPerMillion].every(n => n > 0 && n <= 10000) ||
+          cachedInputPerMillion > inputPerMillion) return null;
+      rates[id] = { inputPerMillion, cachedInputPerMillion, outputPerMillion };
+    }
+    if (Object.keys(rates).length < 2) return null;
+    const table = ['Prices per 1M tokens.', '### Standard pricing data',
+      ...rows.map(row => '| ' + row.join(' | ') + ' |')].join('\n');
+    return { rates, table };
+  }
+
+  function readPriceCache() {
+    try {
+      online.enabled = GM_getValue('auto-prices', true) === true;
+      if (!online.enabled) return;
+      const cache = GM_getValue(PRICE_KEY, null);
+      if (cache && Number.isSafeInteger(cache.at) && cache.at <= Date.now() &&
+          Date.now() - cache.at < 7 * DAY_MS_PRICES && cache.at >= Date.parse(MODEL_PRICING_VERIFIED_AT)) {
+        online.rates = parseStandardTable(cache.table)?.rates;
+        if (online.rates) online.at = cache.at;
+      }
+    } catch { /* Optional manager storage. */ }
+  }
+
+  function stopPriceRequest() {
+    const pending = online.request;
+    online.request = null;
+    pending?.handle?.abort?.();
+  }
+
+  function syncPrices() {
+    if (typeof GM_xmlhttpRequest !== 'function' || !online.enabled || online.request || Date.now() < online.retry ||
+        Date.now() - online.at < DAY_MS_PRICES) return;
+    if (Date.now() - online.at >= 7 * DAY_MS_PRICES) online.rates = null;
+    const pending = {};
+    online.request = pending;
+    function finish(response) {
+      if (online.request !== pending) return;
+      online.request = null;
+      const data = response?.status === 200 && (!response.finalUrl || response.finalUrl === PRICE_URL)
+        ? response.responseText : null;
+      const { rates, table } = parseStandardTable(data) || {};
+      online.failed = !rates;
+      online.retry = rates ? 0 : Date.now() + 3600000;
+      if (rates) {
+        online.rates = rates;
+        online.at = Date.now();
+        try { GM_setValue(PRICE_KEY, { at: online.at, table }); } catch { /* In-memory only. */ }
+      }
+      if (runtime.lifecycleReady) render();
+    }
+    try {
+      pending.handle = GM_xmlhttpRequest({
+        method: 'GET', url: PRICE_URL, anonymous: true, timeout: 10000, redirect: 'error',
+        onload: finish, ontimeout: () => finish(), onerror: () => finish(), onabort: () => finish()
+      });
+    } catch { finish(); }
+  }
+
+  function priceControls(node) {
+    if (typeof GM_xmlhttpRequest !== 'function') return;
+    const toggle = setAttributes(el('button', 'wt-button wt-button-secondary',
+      online.enabled ? '关闭自动同步单价' : '开启自动同步单价'), { type: 'button' });
+    toggle.addEventListener('click', () => {
+      online.enabled = !online.enabled;
+      try { GM_setValue('auto-prices', online.enabled); } catch { /* Session only. */ }
+      stopPriceRequest();
+      online.rates = null;
+      online.at = online.retry = 0;
+      online.failed = false;
+      if (online.enabled) syncPrices();
+      render();
+    });
+    const source = online.rates ? '官方价表 ' + new Date(online.at).toISOString().slice(0, 10) + '（缺项用内置价）' : '内置价表';
+    const status = online.request ? '同步中 · ' : online.failed ? '同步失败 · ' : '';
+    node.append(toggle, el('p', 'wt-window-meta', status + source + '。默认开启，每天匿名读取 developers.openai.com 公开价表，不发送用量。'));
+  }
+
+
   function resolveStandardPricing(model) {
     const id = typeof model === 'string' && Object.hasOwn(MODEL_PRICING_ALIASES, model) ? MODEL_PRICING_ALIASES[model] : model;
-    const rates = typeof id === 'string' && Object.hasOwn(MODEL_PRICING, id) ? MODEL_PRICING[id] : null;
+    if (typeof id !== 'string') return null;
+    const live = online.rates && Object.hasOwn(online.rates, id);
+    const rates = live ? online.rates[id] : Object.hasOwn(MODEL_PRICING, id) ? MODEL_PRICING[id] : null;
     return rates && [rates.inputPerMillion, rates.cachedInputPerMillion, rates.outputPerMillion].every((value) => Number.isFinite(value) && value >= 0)
       ? { id, ...rates } : null;
   }
@@ -1723,6 +1836,7 @@
   }
 
   async function refresh() {
+    syncPrices();
     if (runtime.refreshPromise) return runtime.refreshPromise;
     runtime.refreshPromise = (async () => {
       // Serialize refresh with range requests before rotating the account controller.
@@ -2046,7 +2160,8 @@
     if (skippedReasons.size) node.append(el('p', 'wt-window-meta', `未估算原因：${[...skippedReasons].join('、')}。`));
     if (estimate.stale) node.append(el('p', 'wt-notice wt-notice-warning', '至少一个数据源使用该区间上次成功数据；估算可能过期。'));
     node.append(el('p', 'wt-window-meta', '优先使用逐类对账通过的模型级实际 Tokens；否则假设每日三类 Tokens 均按当日模型使用占比分摊（该占比不是已验证的 Token 占比）。所有 USD 均为 Standard API 等价估算，不是实际账单、Credits 或套餐额度。'));
-    node.append(el('p', 'wt-window-meta', `Standard 短上下文文本单价快照：${MODEL_PRICING_VERIFIED_AT}；不含 Fast、长上下文、缓存写入、工具费及其他附加费用。历史日期同样按此快照换算。`));
+    node.append(el('p', 'wt-window-meta', `内置 Standard 短上下文文本单价快照：${MODEL_PRICING_VERIFIED_AT}；不含 Fast、长上下文、缓存写入、工具费及其他附加费用。历史日期同样按当前选用的单价换算。`));
+    priceControls(node);
     if (estimate.modelCosts.length) {
       const details = el('details', 'wt-api-equivalent-models');
       details.dataset.detailKey = 'api-models';
@@ -2130,7 +2245,7 @@
         const identity = el('td', 'wt-audit-model');
         identity.append(el('strong', '', allocation.model), el('span', 'wt-window-meta', allocation.speed || 'unknown'));
         const pricing = allocation.pricing;
-        if (pricing) identity.append(el('span', 'wt-audit-rate', `${pricing.id} · $${pricing.inputPerMillion} / $${pricing.cachedInputPerMillion} / $${pricing.outputPerMillion} 每百万 Tokens`));
+        if (pricing) identity.append(el('span', 'wt-audit-rate', `${pricing.id} · ${online.rates?.[pricing.id] ? "官方同步" : "内置"} · $${pricing.inputPerMillion} / $${pricing.cachedInputPerMillion} / $${pricing.outputPerMillion} 每百万 Tokens`));
         else identity.append(el('span', 'wt-audit-rate', '无已知 Standard 费率'));
         tr.append(identity);
         const values = [
@@ -3191,6 +3306,7 @@
   }
 
   function cleanup() {
+    stopPriceRequest();
     clearTimeout(runtime.refreshTimer);
     clearTimeout(runtime.ui.tooltipTimer);
     cancelPositionFrame();
@@ -3217,6 +3333,7 @@
   }
 
   function initialize() {
+    readPriceCache();
     setupLifecycle();
     mount();
   }
