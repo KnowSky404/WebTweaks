@@ -150,3 +150,14 @@ Account requests stay on `chatgpt.com`. The only cross-origin request fetches pu
 - When a current quota period is represented as daily rows, the reset day can include data from outside the exact quota boundary.
 - Percentages are shown only when supplied or safely derived from the other percentage; unknown percentages use an empty track and an explicit notice rather than a fabricated grey fill. The script does not invent an official total quota, message count, or token total.
 - A real signed-in browser session is required for live account data. This repository validation cannot guarantee access to a user's private ChatGPT session.
+
+## Verifying the 1.9.0 permission upgrade
+
+Run the following in separate Tampermonkey and Violentmonkey profiles with only one manager enabled per profile. Record the browser and manager versions, tested commit and outcome for each step. Keep account identifiers, tokens and request headers out of the report.
+
+1. Start with 1.8.0 on a signed-in page, confirm account refresh works, then upgrade in place. Check the requested GM permissions and that the only external price host is `developers.openai.com`. Confirm the dashboard mounts once after reload.
+2. With no prior pricing preference, inspect the manager's network activity for the public pricing GET. Verify that no cookies, Authorization, account identifiers or usage data are sent. Confirm the dashboard shows the synced source and a second refresh uses the cache.
+3. Select **关闭自动同步单价**, reload and manually refresh. Confirm the setting persists, the price source is built-in and no pricing request occurs.
+4. Block the pricing request in the test profile, re-enable sync and refresh. Confirm the failure is visible, built-in prices remain available and account and quota refreshes still work. Restore access and the preferred setting.
+
+The Node tests simulate manager APIs and account responses. They cannot verify the actual upgrade prompt, sandbox or outgoing network headers.
