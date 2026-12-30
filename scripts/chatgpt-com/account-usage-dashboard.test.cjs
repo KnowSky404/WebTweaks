@@ -223,7 +223,7 @@ async function runRegressionTests(source, assert, Params, test) {
     const result = api.estimateDailyApiEquivalent(metrics, complete(rows));
     assert.ok(Math.abs(result.valueUsd - (12.1 * .75 + 48.4 * .25)) < 1e-9);
     assert.equal(result.modelCosts.length, 2);
-    assert.equal(api.estimateApiCost({ model: 'gpt-5.6', inputTokens: 1_000_000, cachedInputTokens: 0, outputTokens: 0 }).valueUsd, 4);
+    assert.equal(api.estimateApiCost({ model: 'gpt-5.6', inputTokens: 1_000_000, cachedInputTokens: 0, outputTokens: 0 }).valueUsd, 5);
     assert.equal(api.estimateApiCost({ model: 'gpt-6.1-terra', inputTokens: 0, cachedInputTokens: 1_000_000, outputTokens: 0 }).valueUsd, .05);
     assert.equal(api.estimateApiCost({ model: 'gpt-6-luna', inputTokens: 0, cachedInputTokens: 1_000_000, outputTokens: 0 }).valueUsd, .01);
     assert.equal(api.estimateDailyApiEquivalent({ ...metrics, cachedInputTokens: null }, complete(rows)).valueUsd, null);
@@ -272,14 +272,14 @@ async function runRegressionTests(source, assert, Params, test) {
     assert.ok(rendered.includes('未估算原因'));
     await api.selectAnalyticsRange('30d');
     estimate = api.estimateRangeApiEquivalent(api.selectedAnalyticsRange());
-    assert.ok(Math.abs(estimate.valueUsd - 84.1) < 1e-9);
+    assert.ok(Math.abs(estimate.valueUsd - 85.1) < 1e-9);
     assert.equal(estimate.pricedDays, 3);
     assert.ok(collect(api.renderRangeAnalysis()).includes('2026-10-29'));
     api.runtime.prefs.customStart = '2026-10-29';
     api.runtime.prefs.customEnd = '2026-10-29';
     await api.commitAnalyticsRange('custom');
     estimate = api.estimateRangeApiEquivalent(api.selectedAnalyticsRange());
-    assert.equal(estimate.valueUsd, 4);
+    assert.equal(estimate.valueUsd, 5);
     assert.equal(estimate.calendarDays, 1);
     assert.equal(estimate.pricedDays, 1);
     assert.ok(!collect(api.renderRangeAnalysis()).includes('实际额度窗口 Credits 推算'));
@@ -287,7 +287,7 @@ async function runRegressionTests(source, assert, Params, test) {
     await api.fetchModelBreakdown('2026-10-29', '2026-10-30', {}, true);
     estimate = api.estimateRangeApiEquivalent(api.selectedAnalyticsRange());
     assert.equal(estimate.stale, true);
-    assert.equal(estimate.valueUsd, 4);
+    assert.equal(estimate.valueUsd, 5);
     const fresh = load();
     assert.equal(fresh.estimateRangeApiEquivalent(fresh.selectedAnalyticsRange()).valueUsd, null);
   });
@@ -511,4 +511,56 @@ async function runRegressionTests(source, assert, Params, test) {
 const source = readFileSync(join(__dirname, 'account-usage-dashboard.user.js'), 'utf8');
 test('account usage dashboard range and layout regression', async (t) => {
   await runRegressionTests(source, assert, URLSearchParams, (name, fn) => t.test(name, fn));
+});
+
+// Keep the standalone pricing probes in the repository's offline CI entry point.
+test('Standard price sync and opt-out regression', () => {
+  require('./pricing.test.cjs');
+});
+
+test('account refresh remains independent of pending, denied and disabled price sync', async () => {
+  const requests = [];
+  const prices = [];
+  let enabled = true;
+  let usedPercent = 10;
+  const context = {
+    window: {}, AbortController, URLSearchParams, setTimeout: () => 1, clearTimeout() {},
+    GM_getValue: (key, fallback) => key === 'auto-prices' ? enabled : fallback,
+    GM_xmlhttpRequest: options => { prices.push(options); },
+    async request(url) {
+      requests.push(url);
+      const data = url === '/backend-api/wham/usage'
+        ? { plan_type: 'plus', rate_limit: { primary_window: { used_percent: usedPercent, limit_window_seconds: 18000 } } }
+        : url === '/api/auth/session' ? { user: { id: 'fixture' } } : [];
+      return { ok: true, status: 200, data };
+    }
+  };
+  const fixture = source.replace('  initialize();', `
+    requestJSON = globalThis.request;
+    runtime.lifecycleReady = true;
+    readPriceCache();
+    globalThis.api = { refresh, runtime, readPriceCache, online };
+  `);
+  require('node:vm').runInNewContext(fixture, context);
+  const { refresh, runtime, online, readPriceCache } = context.api;
+  await refresh();
+  assert.equal(prices.length, 1);
+  assert.equal(prices[0].anonymous, true);
+  assert.equal(prices[0].headers, undefined);
+  assert.equal(prices[0].data, undefined);
+  assert.equal(runtime.state.data.windows[0].usedPercent, 10);
+  prices[0].onerror();
+  assert.equal(online.failed, true);
+  usedPercent = 20;
+  await refresh();
+  assert.equal(runtime.state.data.windows[0].usedPercent, 20);
+  enabled = false;
+  online.retry = 0;
+  readPriceCache();
+  usedPercent = 30;
+  await refresh();
+  assert.equal(runtime.state.data.windows[0].usedPercent, 30);
+  assert.equal(prices.length, 1);
+  assert.equal(requests.filter(url => url === '/api/auth/session').length, 3);
+  assert.ok(requests.every(url => url.startsWith('/api/') || url.startsWith('/backend-api/')));
 });
